@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+<title>DQ9</title>
+
+<style>
+html, body{
+  margin:0;
+  padding:0;
+  height:100%;
+  overflow:hidden;
+  background:#101830;
+  font-family:"Yu Gothic",sans-serif;
+  color:white;
+  text-align:center;
+  touch-action:none;
+  overscroll-behavior:none;
+}
+
+/* ======== バトル画面 ======== */
+#battleArea{
+  position:absolute;
+  top:58%;
+  left:50%;
+  transform:translate(-50%, -50%) scale(0.85);
+  width:340px;
+  padding:6px;
+  background:#000C;
+  border:3px solid #4a6cff;
+  border-radius:10px;
+  box-shadow:0 0 18px #1a2aff;
+  display:none;
+  transform-origin:top center;
+}
+#battleArea p{
+  color:white !important;
+  font-size:16px;
+  margin:4px 0;
+}
+#enemyFace{
+  width:180px;
+  height:180px;
+  object-fit:contain;
+  margin:0 auto 4px auto;
+  filter:drop-shadow(0 0 6px #000);
+}
+
+/* ======== HPバー ======== */
+.hpbar{
+  width:240px;
+  height:14px;
+  background:#222;
+  margin:4px auto;
+  border-radius:4px;
+  border:2px solid #4a6cff;
+  overflow:hidden;
+}
+.hpinner{
+  height:100%;
+  background:linear-gradient(90deg,#44ff44,#22aa22);
+  width:100%;
+  transition:0.3s;
+}
+
+/* ======== ログ ======== */
+#log{
+  height:70px;
+  overflow-y:auto;
+  margin:6px auto;
+  width:90%;
+  padding:4px;
+  font-size:14px;
+  background:#000A;
+  border:3px solid #4a6cff;
+  border-radius:6px;
+  box-shadow:inset 0 0 8px #1a2aff;
+}
+
+/* ======== 計算式 ======== */
+.calcBox{
+  font-size:13px;
+  color:#cce0ff;
+  margin:0 !important;
+}
+
+/* ======== コマンド ======== */
+#commandMenu,#magicMenu,#skillMenu{
+  width:240px;
+  margin:6px auto;
+  display:grid;
+  gap:6px;
+}
+#commandMenu{grid-template-columns:1fr 1fr;}
+#magicMenu,#skillMenu{display:none;grid-template-columns:1fr 1fr;}
+#magicMenu button:last-child,
+#skillMenu button:last-child{
+  grid-column:span 2;
+}
+
+.cmdBtn{
+  padding:8px;
+  font-size:15px;
+  border-radius:6px;
+  background:linear-gradient(#1a2aff,#0f1acc);
+  border:2px solid #88aaff;
+  color:white;
+  box-shadow:0 3px 0 #000;
+}
+.cmdBtn:active{
+  transform:translateY(2px);
+  box-shadow:0 1px 0 #000;
+}
+.disabledBtn{
+  background:#555 !important;
+  color:#aaa !important;
+  border-color:#666 !important;
+  opacity:0.6 !important;
+  box-shadow:none !important;
+  cursor:not-allowed !important;
+  pointer-events:none !important;
+}
+
+/* ======== ゲームオーバー画面 ======== */
+#endScreen{
+  position:fixed;
+  top:0;
+  left:0;
+  width:100%;
+  height:100%;
+  background:black;
+  display:none;
+  justify-content:center;
+  align-items:center;
+  z-index:99999;
+}
+#endWindow{
+  background:#000;
+  border:3px solid #00aaff;
+  padding:35px 50px;
+  text-align:center;
+  color:white;
+  font-size:22px;
+  box-shadow:0 0 20px #00aaff;
+  border-radius:6px;
+}
+.endBtn{
+  width:220px;
+  margin-top:15px;
+  padding:10px;
+  font-size:18px;
+  background:transparent;
+  color:white;
+  border:2px solid white;
+  border-radius:4px;
+}
+
+/* ======== タイトル画面 ======== */
+#titleScreen{
+  position:fixed;
+  inset:0;
+  background:black;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  z-index:9999;
+  opacity:1;
+  transition:opacity 1s;
+}
+#titleLogo{
+  font-size:42px;
+  margin-bottom:30px;
+  text-shadow:0 0 12px #88ccff;
+}
+#pressKey{
+  font-size:20px;
+  animation:blink 1s infinite;
+}
+@keyframes blink{
+  0%{opacity:1;}
+  50%{opacity:0;}
+  100%{opacity:1;}
+}
+</style>
+</head>
+
+<body>
+<audio id="bgm" src="BGM.mp3" loop></audio>
+
+<!-- ======== バトル画面 ======== -->
+<div id="battleArea">
+
+  <p>敵のHP: <span id="enemyHP">5000</span></p>
+  <div class="hpbar"><div id="enemyHPbar" class="hpinner"></div></div>
+
+  <img id="enemyFace" src="enemy.png">
+
+  <p>あなたのHP: <span id="playerHP">800</span></p>
+  <div class="hpbar"><div id="playerHPbar" class="hpinner"></div></div>
+
+  <div id="log"></div>
+
+  <div class="calcBox">
+    テンション倍率: <span id="tensionDisplay">1.0</span>
+
+    <span id="baikirutoWrapper" style="display:none;">
+      ／ <span style="color:#f33;">バイキルト:</span>
+      <span id="baikirutoDisplay" style="color:#f33;"></span>
+    </span>
+
+    <span id="mirrorShieldWrapper" style="display:none;">
+      ／ <span style="color:#0ff;">ミラーシールド:</span>
+      <span id="mirrorShieldDisplay" style="color:#0ff;"></span>
+    </span>
+  </div>
+
+  <div class="calcBox">自分の計算式: <span id="playerCalc">---</span></div>
+  <div class="calcBox">敵の計算式: <span id="enemyCalc">---</span></div>
+  <div class="calcBox">会心率: <span id="criticalRate">15%</span></div>
+
+  <div class="calcBox">
+    ターン数: <span id="turnCount">1</span>
+    <span id="rukananTurnDisplay" style="margin-left:6px; color:#66f;"></span>
+  </div>
+
+  <div id="commandMenu">
+    <button class="cmdBtn" onclick="selectCommand('attack')">こうげき</button>
+    <button class="cmdBtn" onclick="selectCommand('skill')">とくぎ</button>
+    <button class="cmdBtn" onclick="selectCommand('magic')">じゅもん</button>
+    <button class="cmdBtn" onclick="selectCommand('item')">どうぐ</button>
+  </div>
+
+  <div id="skillMenu">
+    <button class="cmdBtn" onclick="useTension()">テンション</button>
+    <button class="cmdBtn" onclick="useSamidare()">さみだれづき</button>
+    <button class="cmdBtn" onclick="useKokoroe()">会心の心得</button>
+    <button class="cmdBtn" onclick="useKaishingeki()">会心撃</button>
+    <button class="cmdBtn" onclick="closeSkillMenu()">もどる</button>
+  </div>
+
+  <div id="magicMenu">
+    <button class="cmdBtn" onclick="castMagic('hoimi')">ホイミ</button>
+    <button class="cmdBtn" onclick="castMagic('behoimi')">ベホイミ</button>
+    <button class="cmdBtn" onclick="castMagic('behoimu')">ベホイム</button>
+    <button class="cmdBtn" onclick="castMagic('behoma')">ベホマ</button>
+    <button class="cmdBtn" onclick="castMagic('baikiruto')">バイキルト</button>
+    <button class="cmdBtn" onclick="castMagic('mirrorshield')">ミラーシールド</button>
+    <button class="cmdBtn" onclick="closeMagicMenu()">もどる</button>
+  </div>
+
+</div>
+
+<div id="endScreen">
+  <div id="endWindow">
+    <div id="endMessage">あなたは たおれた…</div>
+    <button class="endBtn" onclick="restart()">もう一度戦う</button>
+    <button class="endBtn" onclick="closeGame()">ゲームを終了する</button>
+  </div>
+</div>
+
+
+
+
+
+
+<script>
+/* ======== 変数 ======== */
+let playerHP = 800;
+let enemyHP = 5000;
+
+let tensionCount = 0;
+let tensionRate = 1.0;
+
+let baikirutoTurns = 0;
+let criticalBoostTurns = 0;
+
+let turnCount = 1;
+let isBusy = false;
+
+/* ルカナン用 */
+let rukananTurns = 0;
+let defenseRate = 1.0;
+
+/* ミラーシールド用 */
+let mirrorShieldTurns = 0;
+
+/* ======== バフ個別スキップフラグ ======== */
+let skipBaikiruto = false;
+let skipMirrorShield = false;
+let skipCriticalBoost = false;
+let skipRukanan = false;
+
+
+/* ======== タイトル画面 ======== */
+document.addEventListener("keydown", startGame);
+document.addEventListener("touchstart", startGame);
+document.addEventListener("click", startGame);
+
+function startGame(){
+  const t = document.getElementById("titleScreen");
+  if(!t || t.style.display === "none") return;
+
+  document.removeEventListener("keydown", startGame);
+  document.removeEventListener("click", startGame);
+
+  t.style.opacity = 0;
+  setTimeout(()=>{ t.style.display="none"; },1000);
+
+  document.getElementById("battleArea").style.display="block";
+  document.getElementById("bgm").play();
+
+  updateHP();
+  updateTensionDisplay();
+  updateBaikirutoDisplay();
+  updateRukananDisplay();
+  updateMirrorShieldDisplay();
+}
+
+/* ======== メニュー閉じる ======== */
+function closeSkillMenu(){
+  document.getElementById("skillMenu").style.display = "none";
+  document.getElementById("commandMenu").style.display = "grid";
+}
+function closeMagicMenu(){
+  document.getElementById("magicMenu").style.display = "none";
+  document.getElementById("commandMenu").style.display = "grid";
+}
+
+/* ======== UI更新 ======== */
+function updateHP(){
+  document.getElementById("playerHP").textContent = playerHP;
+  document.getElementById("enemyHP").textContent = enemyHP;
+
+  document.getElementById("playerHPbar").style.width = (playerHP/800*100)+"%";
+  document.getElementById("enemyHPbar").style.width = (enemyHP/5000*100)+"%";
+}
+function updateTensionDisplay(){
+  document.getElementById("tensionDisplay").textContent = tensionRate.toFixed(1);
+}
+function updateBaikirutoDisplay(){
+  const wrap = document.getElementById("baikirutoWrapper");
+  const el   = document.getElementById("baikirutoDisplay");
+  if(baikirutoTurns > 0){
+    wrap.style.display = "inline";
+    el.textContent = "1.50倍（あと" + baikirutoTurns + "ターン）";
+  }else{
+    wrap.style.display = "none";
+    el.textContent = "";
+  }
+}
+function updateMirrorShieldDisplay(){
+  const wrap = document.getElementById("mirrorShieldWrapper");
+  const el   = document.getElementById("mirrorShieldDisplay");
+  if(mirrorShieldTurns > 0){
+    wrap.style.display = "inline";
+    el.textContent = "（あと" + mirrorShieldTurns + "ターン）";
+  }else{
+    wrap.style.display = "none";
+    el.textContent = "";
+  }
+}
+function updateRukananDisplay(){
+  const el = document.getElementById("rukananTurnDisplay");
+  if(rukananTurns > 0){
+    el.textContent = "守備↓（あと" + rukananTurns + "ターン）";
+  }else{
+    el.textContent = "";
+  }
+}
+
+/* ======== 計算式表示・ログ ======== */
+function setPlayerCalc(t){ document.getElementById("playerCalc").textContent = t; }
+function setEnemyCalc(t){ document.getElementById("enemyCalc").textContent = t; }
+
+function log(t){
+  let l = document.getElementById("log");
+  l.innerHTML += t + "<br>";
+  l.scrollTop = l.scrollHeight;
+}
+function clearLog(){ document.getElementById("log").innerHTML=""; }
+
+/* ======== コマンド選択 ======== */
+function selectCommand(type){
+  if(isBusy) return;
+  clearLog();
+
+  if(type === "attack"){
+    playerAttack();
+    return;
+  }
+  if(type === "skill"){
+    document.getElementById("commandMenu").style.display = "none";
+    document.getElementById("skillMenu").style.display = "grid";
+    return;
+  }
+  if(type === "magic"){
+    document.getElementById("commandMenu").style.display = "none";
+    document.getElementById("magicMenu").style.display = "grid";
+    return;
+  }
+  if(type === "item"){
+    log("まだ どうぐは 使えない！");
+    return;
+  }
+}
+
+
+
+
+
+
+/* ======== テンション ======== */
+function useTension(){
+  isBusy = true;
+  setButtonsDisabled(true);
+  closeSkillMenu();
+  clearLog();
+
+  log("あなたはテンションを高めた！");
+
+  setTimeout(()=>{
+    clearLog();
+    tensionCount++;
+    if(tensionCount === 1) tensionRate = 1.5;
+    if(tensionCount === 2) tensionRate = 2.0;
+
+    log("テンションが " + tensionRate.toFixed(1) + "倍になった！");
+    setPlayerCalc("テンション ×" + tensionRate.toFixed(1));
+    updateTensionDisplay();
+
+    setTimeout(enemyTurn, 600);
+  },500);
+}
+
+
+/* ======== 通常攻撃 ======== */
+function playerAttack(){
+  isBusy = true;
+  setButtonsDisabled(true);
+  clearLog();
+
+  let base = Math.floor(Math.random()*101) + 100;
+  let criticalRate = (criticalBoostTurns > 0 ? 0.40 : 0.15);
+  let isCritical = Math.random() < criticalRate;
+  let atkRate = (baikirutoTurns > 0 ? 1.5 : 1.0);
+
+  let dmg = base * tensionRate * atkRate;
+  let calc = base + " × " + tensionRate.toFixed(1);
+  if(baikirutoTurns > 0) calc += " ×1.50(バイキルト)";
+  if(isCritical){
+    dmg *= 2;
+    calc += " ×2(会心)";
+  }
+  dmg = Math.floor(dmg);
+
+  log(isCritical ? "かいしんの いちげき！！" : "こうげき！");
+
+  setTimeout(()=>{
+    enemyHP -= dmg;
+    if(enemyHP < 0) enemyHP = 0;
+    updateHP();
+
+    log("敵は " + dmg + " のダメージを受けた！");
+    setPlayerCalc(calc + " = " + dmg);
+
+    let enemy = document.getElementById("enemyFace");
+    enemy.classList.remove("flash3");
+    void enemy.offsetWidth;
+    enemy.classList.add("flash3");
+  },300);
+
+  setTimeout(()=>{
+    if(tensionCount > 0){
+      log("テンションが 元に戻った！");
+    }
+    tensionCount = 0;
+    tensionRate = 1.0;
+    updateTensionDisplay();
+  },900);
+
+  setTimeout(()=>{
+    if(enemyHP <= 0){
+      endBattle("敵をたおした！");
+      return;
+    }
+    enemyTurn();
+  },1200);
+}
+
+
+/* ======== 回復魔法・バイキルト・ミラーシールド ======== */
+function castMagic(type){
+  isBusy = true;
+  setButtonsDisabled(true);
+  closeMagicMenu();
+  clearLog();
+
+  /* ★★★ ミラーシールド ★★★ */
+  if(type === "mirrorshield"){
+    mirrorShieldTurns = 3;
+    skipMirrorShield = true;   // ← このターンだけ減らさない
+    updateMirrorShieldDisplay();
+
+    log("ミラーシールドを となえた！");
+    setPlayerCalc("ミラーシールド（3ターン）");
+
+    setTimeout(enemyTurn,600);
+    return;
+  }
+
+  /* ★★★ バイキルト ★★★ */
+  if(type === "baikiruto"){
+    baikirutoTurns = 3;
+    skipBaikiruto = true;   // ← このターンだけ減らさない
+    updateBaikirutoDisplay();
+
+    log("バイキルトを となえた！");
+    setTimeout(()=>{
+      clearLog();
+      log("こうげき力が 1.50倍になった！");
+    },500);
+
+    setPlayerCalc("攻撃 ×1.50（3ターン）");
+
+    setTimeout(enemyTurn,900);
+    return;
+  }
+
+  /* ★★★ 回復魔法（skip なし） ★★★ */
+  let heal = 0;
+  let name = "";
+  if(type==="hoimi"){ heal = Math.floor(Math.random()*11) + 30; name = "ホイミ"; }
+  if(type==="behoimi"){ heal = Math.floor(Math.random()*21) + 70; name = "ベホイミ"; }
+  if(type==="behoimu"){ heal = Math.floor(Math.random()*31) + 120; name = "ベホイム"; }
+  if(type==="behoma"){ heal = 800; name = "ベホマ"; }
+
+  log(name + " をとなえた！");
+
+  setTimeout(()=>{
+    let before = playerHP;
+    playerHP += heal;
+    if(playerHP > 800) playerHP = 800;
+    let recovered = playerHP - before;
+    updateHP();
+
+    log("HPが " + recovered + " 回復した！");
+    setPlayerCalc("回復 +" + recovered);
+  },300);
+
+  setTimeout(enemyTurn,600);
+}
+
+
+/* ======== さみだれづき ======== */
+function useSamidare(){
+  isBusy = true;
+  setButtonsDisabled(true);
+  closeSkillMenu();
+  clearLog();
+
+  log("さみだれづき！");
+
+  let hits = 4;
+  let total = 0;
+  let calcParts = [];
+  let delay = 300;
+
+  for(let i=0;i<hits;i++){
+    setTimeout(()=>{
+      let base = Math.floor(Math.random()*41) + 20;
+      let atkRate = (baikirutoTurns > 0 ? 1.5 : 1.0);
+      let dmg = Math.floor(base * atkRate);
+
+      total += dmg;
+      calcParts.push(base + (atkRate>1?"×1.5":""));
+
+      enemyHP -= dmg;
+      if(enemyHP < 0) enemyHP = 0;
+      updateHP();
+
+      log("敵は " + dmg + " のダメージを受けた！");
+
+      let enemy = document.getElementById("enemyFace");
+      enemy.style.animation = "none";
+      void enemy.offsetWidth;
+      enemy.style.animation = "flash3 0.4s ease-out";
+
+      if(enemyHP <= 0){
+        setTimeout(()=>{
+          let calcText = calcParts.join(" + ") + " = " + total;
+          setPlayerCalc(calcText);
+
+          if(tensionCount > 0){
+            log("テンションが 元に戻った！");
+          }
+          tensionCount = 0;
+          tensionRate = 1.0;
+          updateTensionDisplay();
+
+          endBattle("敵をたおした！");
+        },300);
+        return;
+      }
+
+      if(i === hits-1){
+        setTimeout(()=>{
+          let calcText = calcParts.join(" + ") + " = " + total;
+          log("合計 " + total + " のダメージ！");
+          setPlayerCalc(calcText);
+        },300);
+
+        setTimeout(()=>{
+          if(tensionCount > 0){
+            log("テンションが 元に戻った！");
+          }
+          tensionCount = 0;
+          tensionRate = 1.0;
+          updateTensionDisplay();
+        },600);
+
+        setTimeout(enemyTurn,900);
+      }
+    },delay);
+    delay += 300;
+  }
+}
+
+
+/* ======== 会心の心得 ======== */
+function useKokoroe(){
+  isBusy = true;
+  setButtonsDisabled(true);
+  closeSkillMenu();
+  clearLog();
+
+  criticalBoostTurns = 3;
+  skipCriticalBoost = true;   // ← このターンだけ減らさない
+
+  log("会心の心得！");
+  setTimeout(()=>{
+    log("3ターンの間 会心率が40%になる！");
+    setPlayerCalc("会心率 40%");
+    document.getElementById("criticalRate").innerHTML =
+      "<span style='color:#ffa500;'>会心率：40%（あと3ターン）</span>";
+  },300);
+
+  setTimeout(enemyTurn,600);
+}
+
+
+/* ======== 会心撃 ======== */
+function useKaishingeki(){
+  isBusy = true;
+  setButtonsDisabled(true);
+  closeSkillMenu();
+  clearLog();
+
+  let r = Math.random();
+
+  if(r < 0.5){
+    let base = Math.floor(Math.random()*101) + 100;
+    let atkRate = (baikirutoTurns > 0 ? 1.5 : 1.0);
+    let dmg = Math.floor(base * tensionRate * atkRate * 2);
+
+    log("会心撃！！");
+
+    setTimeout(()=>{
+      clearLog();
+      log("かいしんの いちげき！！");
+
+      setTimeout(()=>{
+        clearLog();
+        setTimeout(()=>{
+          enemyHP -= dmg;
+          if(enemyHP < 0) enemyHP = 0;
+          updateHP();
+
+          log("敵は " + dmg + " のダメージを受けた！");
+          setPlayerCalc(
+            base + " × " + tensionRate.toFixed(1) +
+            (atkRate>1?" ×1.50(バイキルト)":"") +
+            " ×2 = " + dmg
+          );
+
+          let enemy = document.getElementById("enemyFace");
+          enemy.classList.remove("flash3");
+          void enemy.offsetWidth;
+          enemy.classList.add("flash3");
+          setTimeout(()=>enemy.classList.remove("flash3"),400);
+        },0);
+      },300);
+    },300);
+
+    setTimeout(()=>{
+      if(tensionCount > 0){
+        log("テンションが 元に戻った！");
+      }
+      tensionCount = 0;
+      tensionRate = 1.0;
+      updateTensionDisplay();
+    },1500);
+
+    setTimeout(()=>{
+      if(enemyHP <= 0){
+        endBattle("敵をたおした！");
+        return;
+      }
+      enemyTurn();
+    },1800);
+
+  }else{
+    log("会心撃…しかし 当たらなかった！");
+    setPlayerCalc("ミス");
+
+    setTimeout(()=>{
+      if(tensionCount > 0){
+        log("テンションが 元に戻った！");
+      }
+      tensionCount = 0;
+      tensionRate = 1.0;
+      updateTensionDisplay();
+    },300);
+
+    setTimeout(enemyTurn,600);
+  }
+}
+
+
+
+
+
+
+
+/* ======== 敵ターン ======== */
+function enemyTurn(){
+  clearLog();
+
+  /* --- ターン数更新 --- */
+  turnCount++;
+  document.getElementById("turnCount").textContent = turnCount;
+
+  let r = Math.random();
+
+  /* --- 通常攻撃（60%） --- */
+  if(r < 0.60){
+    log("敵のこうげき！");
+
+    setTimeout(()=>{
+      let base = Math.floor(Math.random()*101) + 100;
+      let dmg = Math.floor(base * defenseRate);
+
+      playerHP -= dmg;
+      if(playerHP < 0) playerHP = 0;
+      updateHP();
+
+      log("あなたは " + dmg + " のダメージを受けた！");
+      setEnemyCalc(base + (defenseRate>1?" ×1.3":"") + " = " + dmg);
+
+      if(playerHP <= 0){
+        setTimeout(()=>endBattle("あなたは たおれた…"),300);
+        return;
+      }
+
+      endEnemyTurn();  // ★ バフ減少処理
+    },300);
+    return;
+  }
+
+  /* --- 痛恨（10%） --- */
+  if(r < 0.70){
+    log("つうこんの いちげき！！");
+
+    setTimeout(()=>{
+      let base = Math.floor(Math.random()*101) + 350;
+      let dmg = Math.floor(base * defenseRate);
+
+      playerHP -= dmg;
+      if(playerHP < 0) playerHP = 0;
+      updateHP();
+
+      log("あなたは " + dmg + " のダメージを受けた！");
+      setEnemyCalc(base + (defenseRate>1?" ×1.3":"") + " = " + dmg);
+
+      if(playerHP <= 0){
+        setTimeout(()=>endBattle("あなたは たおれた…"),300);
+        return;
+      }
+
+      endEnemyTurn();
+    },300);
+    return;
+  }
+
+  /* --- メラガイヤー（10%） --- */
+  if(r < 0.80){
+
+    /* ★ ミラーシールド反射 */
+    if(mirrorShieldTurns > 0){
+      log("敵は メラガイヤーを となえた！");
+
+      setTimeout(()=>{
+        clearLog();
+        log("しかし ミラーシールドが呪文を跳ね返した！");
+
+        let base = Math.floor(Math.random()*81) + 280;
+        let dmg = Math.floor(base);
+
+        enemyHP -= dmg;
+        if(enemyHP < 0) enemyHP = 0;
+        updateHP();
+
+        log("敵に " + dmg + " のダメージ！");
+        setEnemyCalc("メラガイヤー反射 " + base);
+
+        if(enemyHP <= 0){
+          setTimeout(()=>endBattle("敵をたおした！"),300);
+          return;
+        }
+
+        endEnemyTurn();
+      },300);
+      return;
+    }
+
+    /* 通常ダメージ */
+    log("敵は メラガイヤーを となえた！");
+
+    setTimeout(()=>{
+      clearLog();
+
+      let base = Math.floor(Math.random()*81) + 280;
+      let dmg = Math.floor(base * defenseRate);
+
+      playerHP -= dmg;
+      if(playerHP < 0) playerHP = 0;
+      updateHP();
+
+      log("あなたは " + dmg + " のダメージを受けた！");
+      setEnemyCalc("メラガイヤー " + base + (defenseRate>1?" ×1.3":""));
+
+      if(playerHP <= 0){
+        setTimeout(()=>endBattle("あなたは たおれた…"),300);
+        return;
+      }
+
+      endEnemyTurn();
+    },300);
+    return;
+  }
+
+  /* --- イオグランデ（10%） --- */
+  if(r < 0.90){
+
+    /* ★ ミラーシールド反射 */
+    if(mirrorShieldTurns > 0){
+      log("敵は イオグランデを となえた！");
+
+      setTimeout(()=>{
+        clearLog();
+        log("しかし ミラーシールドが呪文を跳ね返した！");
+
+        let base = Math.floor(Math.random()*81) + 240;
+        let dmg = Math.floor(base);
+
+        enemyHP -= dmg;
+        if(enemyHP < 0) enemyHP = 0;
+        updateHP();
+
+        log("敵に " + dmg + " のダメージ！");
+        setEnemyCalc("イオグランデ反射 " + base);
+
+        if(enemyHP <= 0){
+          setTimeout(()=>endBattle("敵をたおした！"),300);
+          return;
+        }
+
+        endEnemyTurn();
+      },300);
+      return;
+    }
+
+    /* 通常ダメージ */
+    log("敵は イオグランデを となえた！");
+
+    setTimeout(()=>{
+      clearLog();
+
+      let base = Math.floor(Math.random()*81) + 240;
+      let dmg = Math.floor(base * defenseRate);
+
+      playerHP -= dmg;
+      if(playerHP < 0) playerHP = 0;
+      updateHP();
+
+      log("あなたは " + dmg + " のダメージを受けた！");
+      setEnemyCalc("イオグランデ " + base + (defenseRate>1?" ×1.3":""));
+
+      if(playerHP <= 0){
+        setTimeout(()=>endBattle("あなたは たおれた…"),300);
+        return;
+      }
+
+      endEnemyTurn();
+    },300);
+    return;
+  }
+
+  /* --- しゃくねつ（5%） --- */
+  if(r < 0.95){
+    log("敵は しゃくねつのほのおを はいた！");
+
+    setTimeout(()=>{
+      clearLog();
+
+      let base = Math.floor(Math.random()*81) + 220;
+      let dmg = Math.floor(base * defenseRate);
+
+      playerHP -= dmg;
+      if(playerHP < 0) playerHP = 0;
+      updateHP();
+
+      log("あなたは " + dmg + " のダメージを受けた！");
+      setEnemyCalc("しゃくねつ " + base + (defenseRate>1?" ×1.3":""));
+
+      if(playerHP <= 0){
+        setTimeout(()=>endBattle("あなたは たおれた…"),300);
+        return;
+      }
+
+      endEnemyTurn();
+    },300);
+    return;
+  }
+
+  /* --- ルカナン（3%） --- */
+if(r < 0.98){
+  log("敵は ルカナンを となえた！");
+
+  setTimeout(()=>{
+    clearLog();
+
+    rukananTurns = 3;
+    skipRukanan = true;   // ← このターンだけルカナンを減らさない
+    defenseRate = 1.3;
+    updateRukananDisplay();
+
+    log("あなたの 守備力が 下がった！");
+    setEnemyCalc("守備力↓");
+
+    endEnemyTurn();
+  },300);
+  return;
+}
+
+  /* --- 見とれている（1%） --- */
+  if(r < 0.99){
+    log("敵は あなたに見とれている…");
+
+    setTimeout(()=>{
+      setEnemyCalc("行動なし");
+      endEnemyTurn();
+    },300);
+    return;
+  }
+
+  /* --- いてつくはどう（1%） --- */
+  if(r < 1.00){
+    log("敵は いてつくはどうを はなった！");
+
+    setTimeout(()=>{
+      let removed = false;
+
+      if(tensionCount > 0){
+        log("テンションが 元に戻った！");
+        tensionCount = 0;
+        tensionRate = 1.0;
+        updateTensionDisplay();
+        removed = true;
+      }
+      if(baikirutoTurns > 0){
+        log("バイキルトの 効果が消え去った！");
+        baikirutoTurns = 0;
+        updateBaikirutoDisplay();
+        removed = true;
+      }
+      if(mirrorShieldTurns > 0){
+        log("ミラーシールドの 効果が消え去った！");
+        mirrorShieldTurns = 0;
+        updateMirrorShieldDisplay();
+        removed = true;
+      }
+      if(rukananTurns > 0){
+        log("守備力が 元に戻った！");
+        rukananTurns = 0;
+        defenseRate = 1.0;
+        updateRukananDisplay();
+        removed = true;
+      }
+
+/* ★★★ 会心の心得（criticalBoost）を戻す処理が必要 ★★★ */
+    if(criticalBoostTurns > 0){
+      log("会心率が 元に戻った！");
+      criticalBoostTurns = 0;
+      document.getElementById("criticalRate").textContent = "15%";
+      removed = true;
+    }
+
+
+      if(!removed){
+        log("しかし 何も起こらなかった！");
+      }
+
+      setEnemyCalc(removed ? "強化解除" : "効果なし");
+
+      endEnemyTurn();
+    },300);
+    return;
+  }
+}
+
+
+/* ======== 敵ターン終了時のバフ減少処理 ======== */
+function endEnemyTurn(){
+
+  if(!skipBaikiruto) reduceBaikirutoTurn();
+  if(!skipMirrorShield) reduceMirrorShieldTurn();
+  if(!skipCriticalBoost) reduceCriticalBoostTurn();
+  if(!skipRukanan) reduceRukananTurn();
+
+  // ★ 次のターンに備えてリセット
+  skipBaikiruto = false;
+  skipMirrorShield = false;
+  skipCriticalBoost = false;
+  skipRukanan = false;
+
+  isBusy = false;
+  setButtonsDisabled(false);
+}
+
+
+function reduceCriticalBoostTurn(){
+  if(criticalBoostTurns > 0){
+    criticalBoostTurns--;
+
+    if(criticalBoostTurns === 0){
+      log("会心率が 元に戻った！");
+      document.getElementById("criticalRate").textContent = "15%";
+    }else{
+      document.getElementById("criticalRate").innerHTML =
+        "<span style='color:#ffa500;'>会心率：40%（あと" + criticalBoostTurns + "ターン）</span>";
+    }
+  }
+}
+
+/* ======== ルカナン残りターン ======== */
+function reduceRukananTurn(){
+  if(rukananTurns > 0){
+    rukananTurns--;
+    if(rukananTurns === 0){
+      defenseRate = 1.0;
+      log("守備力が 元に戻った！");
+    }
+    updateRukananDisplay();
+  }
+}
+
+/* ======== ミラーシールド残りターン ======== */
+function reduceMirrorShieldTurn(){
+  if(mirrorShieldTurns > 0){
+    mirrorShieldTurns--;
+    updateMirrorShieldDisplay();
+    if(mirrorShieldTurns === 0){
+      log("ミラーシールドの 効果が切れた！");
+    }
+  }
+}
+
+/* ======== バイキルト残りターン ======== */
+function reduceBaikirutoTurn(){
+  if(baikirutoTurns > 0){
+    baikirutoTurns--;
+    updateBaikirutoDisplay();
+    if(baikirutoTurns === 0){
+      log("バイキルトの 効果が切れた！");
+    }
+  }
+}
+
+
+/* ======== 戦闘終了 ======== */
+function endBattle(msg){
+  document.getElementById("endMessage").textContent = msg;
+  document.getElementById("battleArea").style.display = "none";
+  document.getElementById("endScreen").style.display = "flex";
+}
+
+
+/* ======== 再戦 ======== */
+function restart(){
+  isBusy = false;
+  setButtonsDisabled(false);
+
+  playerHP = 800;
+  enemyHP = 5000;
+  tensionCount = 0;
+  tensionRate = 1.0;
+  baikirutoTurns = 0;
+  criticalBoostTurns = 0;
+  rukananTurns = 0;
+  defenseRate = 1.0;
+  mirrorShieldTurns = 0;
+
+  buffJustUsed = false;
+
+  turnCount = 1;
+
+  document.getElementById("battleArea").style.display = "block";
+  document.getElementById("endScreen").style.display = "none";
+
+  updateHP();
+  updateTensionDisplay();
+  updateBaikirutoDisplay();
+  updateRukananDisplay();
+  updateMirrorShieldDisplay();
+  document.getElementById("criticalRate").textContent = "15%";
+  document.getElementById("turnCount").textContent = "1";
+  clearLog();
+}
+
+
+/* ======== ボタン有効/無効 ======== */
+function setButtonsDisabled(flag){
+  const buttons = document.querySelectorAll("button.cmdBtn");
+  buttons.forEach(btn=>{
+    btn.disabled = flag;
+    if(flag) btn.classList.add("disabledBtn");
+    else     btn.classList.remove("disabledBtn");
+  });
+}
+
+
+/* ======== ゲーム終了 ======== */
+function closeGame(){
+  window.close();
+}
+</script>
+
+<!-- ======== タイトル画面 ======== -->
+<div id="titleScreen">
+  <div id="titleLogo">DRAGON QUEST IX</div>
+  <div id="pressKey">PRESS ANY KEY</div>
+</div>
+
+</body>
+</html>
